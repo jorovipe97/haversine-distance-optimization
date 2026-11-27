@@ -12,6 +12,7 @@ use array_parser_state::ArrayParserState;
 use ascii_to_f64::ascii_to_f64;
 use ascii_to_i64::ascii_to_i64;
 use object_parser_state::ObjectParserState;
+use std::ops::Index;
 
 use crate::{
     json::{lexer::Token, parser::array_parser_state::ParsingArrayTokenDecision},
@@ -43,6 +44,44 @@ pub enum Value {
     Array(Vec<Value>),
     Object(HashMap<String, Value>),
 }
+
+impl Index<usize> for Value {
+    type Output = Value;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        if let Self::Array(array_data) = self {
+            if let Some(v) = array_data.get(index) {
+                v
+            } else {
+                &Value::Null
+            }
+        } else {
+            &Value::Null
+        }
+    }
+}
+
+impl Index<&str> for Value {
+    type Output = Value;
+
+    fn index(&self, index: &str) -> &Self::Output {
+        if let Self::Object(object_data) = self {
+            if let Some(v) = object_data.get(index) {
+                v
+            } else {
+                &Value::Null
+            }
+        } else {
+            &Value::Null
+        }
+    }
+}
+
+// TODO: Implement indexing to Value enum.
+// TODO: Allow deserializing As a strongly typed Rust data structure
+//  https://github.com/serde-rs/json#parsing-json-as-strongly-typed-data-structures
+//  https://serde.rs/derive.html
+//  https://serde.rs/impl-deserialize.html
 
 impl Default for Value {
     fn default() -> Self {

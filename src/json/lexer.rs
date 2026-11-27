@@ -163,7 +163,7 @@ impl Iterator for BufferedJsonLexer {
         // TODO: A multi byte token may be split among different reads of the buffer
         // we need to accumulate those bytes. For now we just worry about single byte tokens and ignore this case
 
-        // We keept track here because we need to advance it from inside the state machine
+        // We keep track here because we need to advance it from inside the state machine
         let mut i = 0;
         while i < data_chunk_len {
             let item = data_chunk[i];

@@ -18,7 +18,7 @@ fn main() -> Result<()> {
     let mut parser = JsonParser::new();
 
     for tokens in lexer {
-        println!("{:?}", tokens);
+        // println!("{:?}", tokens);
         parser
             .consume_tokens(tokens)
             .with_context(|| "failed consuming tokens in JsonParser")?;
@@ -26,7 +26,7 @@ fn main() -> Result<()> {
 
     let value = parser.value()?;
 
-    println!("Value: {:?}", value);
+    println!("Value: {:?}", value[0]);
 
     Ok(())
 }

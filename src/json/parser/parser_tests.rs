@@ -297,3 +297,65 @@ fn should_parse_array_with_nested_object() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn should_use_numeric_index_to_access_array_value() -> Result<()> {
+    let json_value = Value::Array(vec![Value::Integer(1), Value::Integer(2)]);
+    assert_eq!(json_value[0], Value::Integer(1));
+    assert_eq!(json_value[1], Value::Integer(2));
+
+    Ok(())
+}
+
+#[test]
+fn should_return_null_when_numeric_index_is_out_of_bounds() -> Result<()> {
+    let json_value = Value::Array(vec![Value::Integer(1), Value::Integer(2)]);
+    assert_eq!(json_value[3], Value::Null);
+    Ok(())
+}
+
+#[test]
+fn should_return_null_when_indexing_array_with_str() -> Result<()> {
+    let json_value = Value::Array(vec![Value::Integer(1), Value::Integer(2)]);
+
+    assert_eq!(json_value["hello"], Value::Null);
+
+    Ok(())
+}
+
+#[test]
+fn should_use_ref_str_to_access_object_value() -> Result<()> {
+    let json_value = Value::Object(HashMap::from([
+        (String::from("name"), Value::String(String::from("jose"))),
+        (String::from("age"), Value::Null),
+    ]));
+
+    assert_eq!(json_value["name"], Value::String(String::from("jose")));
+
+    Ok(())
+}
+
+#[test]
+fn should_return_null_when_indexing_object_is_out_of_bounds() -> Result<()> {
+    let json_value = Value::Object(HashMap::from([
+        (String::from("name"), Value::String(String::from("jose"))),
+        (String::from("age"), Value::Null),
+    ]));
+
+    assert_eq!(json_value["non_existent_key"], Value::Null);
+
+    Ok(())
+}
+
+
+#[test]
+fn should_return_null_when_indexing_object_with_number() -> Result<()> {
+    let json_value = Value::Object(HashMap::from([
+        (String::from("name"), Value::String(String::from("jose"))),
+        (String::from("age"), Value::Null),
+    ]));
+
+    assert_eq!(json_value[0], Value::Null);
+
+    Ok(())
+}

@@ -5,7 +5,6 @@ use haversine_distance::hash::fnv1a_hash;
 use rand::distr::{Distribution, Uniform};
 use rand::{SeedableRng, rngs::StdRng};
 use serde::ser::{SerializeSeq, Serializer};
-// use serde_json::Serializer;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 
