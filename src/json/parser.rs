@@ -77,7 +77,15 @@ impl Index<&str> for Value {
 }
 
 impl Value {
-    fn array_iter(&self) -> ArrayValueIter<'_> {
+    pub fn to_f64(&self) -> Result<f64> {
+        if let Self::Double(i) = self {
+            Ok(*i)
+        } else {
+            Err(anyhow!("{:?} json Value is not a double", self))
+        }
+    }
+
+    pub fn array_iter(&self) -> ArrayValueIter<'_> {
         if let Self::Array(array_data) = self {
             ArrayValueIter {
                 inner: array_data.iter(),
@@ -87,7 +95,7 @@ impl Value {
         }
     }
 
-    fn object_iter(&self) -> ObjectValueIter<'_> {
+    pub fn object_iter(&self) -> ObjectValueIter<'_> {
         if let Self::Object(object_data) = self {
             ObjectValueIter {
                 inner: object_data.iter(),
@@ -104,7 +112,7 @@ impl Value {
 // for that we need a util wrapper that holds iterator state.
 // https://users.rust-lang.org/t/creating-a-mutable-iterator-good-practices/107511/2s
 // https://doc.rust-lang.org/std/iter/
-struct ArrayValueIter<'a> {
+pub struct ArrayValueIter<'a> {
     inner: std::slice::Iter<'a, Value>
 }
 
@@ -116,7 +124,7 @@ impl<'a> Iterator for ArrayValueIter<'a> {
     }
 }
 
-struct ObjectValueIter<'a> {
+pub struct ObjectValueIter<'a> {
     inner: std::collections::hash_map::Iter<'a, String, Value>
 }
 

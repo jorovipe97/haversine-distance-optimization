@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 use haversine_distance::data::HaversinePair;
-use haversine_distance::hash::fnv1a_hash;
+use haversine_distance::reference_haversine::{reference_haversine, EARTH_RADIUS};
 use rand::distr::{Distribution, Uniform};
 use rand::{SeedableRng, rngs::StdRng};
 use serde::ser::{SerializeSeq, Serializer};
@@ -55,9 +55,6 @@ fn main() -> Result<()> {
         .context("failed creating answers file")?;
     let mut file_answers_writer = BufWriter::new(file_answers);
 
-    // Hash results, so we can easily check algorithm.
-    let mut hash: u64 = 0;
-
     // Note(Dice): if the point of generating the clusters is uniquely to avoid the convergence
     // of the average distance to its expected value and nothing else you don't actually need to do anything that complicated
     //
@@ -88,7 +85,6 @@ fn main() -> Result<()> {
             .write_all(&answer_bytes)
             .with_context(|| format!("failed writting answer ({haversine})"))?;
 
-        hash = hash.wrapping_add(fnv1a_hash(&answer_bytes));
         verification_statistic += haversine;
     }
 
@@ -96,10 +92,6 @@ fn main() -> Result<()> {
 
     // Adds the ]
     file_data_sequence.end().context("failed writing array")?;
-
-    file_answers_writer
-        .write_all(hash.to_be_bytes().as_ref())
-        .context("was not able to write final hash")?;
 
     file_answers_writer
         .write_all(verification_statistic.to_be_bytes().as_ref())
@@ -111,43 +103,7 @@ fn main() -> Result<()> {
 
     println!("Random seed: {seed}");
     println!("Pair count: {}", args.size);
-    println!("Results Checksum (Hex): {:016x}", hash);
     println!("Verification Statistic: {verification_statistic}");
 
     Ok(())
-}
-
-// TODO: Move to a lib? Probably yes
-fn radians_from_degree(degrees: f64) -> f64 {
-    0.01745329251994329577 * degrees
-}
-
-fn square(a: f64) -> f64 {
-    a * a
-}
-
-const EARTH_RADIUS: f64 = 6372.8;
-
-// NOTE(casey): EarthRadius is generally expected to be 6372.8
-fn reference_haversine(x0: f64, y0: f64, x1: f64, y1: f64, earth_radius: f64) -> f64 {
-    /* NOTE(casey): This is not meant to be a "good" way to calculate the Haversine distance.
-       Instead, it attempts to follow, as closely as possible, the formula used in the real-world
-       question on which these homework exercises are loosely based.
-    */
-
-    let lat1 = y0;
-    let lat2 = y1;
-    let lon1 = x0;
-    let lon2 = x1;
-
-    let d_lat = radians_from_degree(lat2 - lat1);
-    let d_lon = radians_from_degree(lon2 - lon1);
-    let lat1_rad = radians_from_degree(lat1);
-    let lat2_rad = radians_from_degree(lat2);
-
-    // https://en.wikipedia.org/wiki/Haversine_formula
-    let a =
-        square((d_lat / 2.0).sin()) + lat1_rad.cos() * lat2_rad.cos() * square((d_lon / 2.0).sin());
-    let c = 2.0 + a.sqrt().asin();
-    earth_radius * c
 }
