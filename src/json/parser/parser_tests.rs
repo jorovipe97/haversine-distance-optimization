@@ -359,3 +359,45 @@ fn should_return_null_when_indexing_object_with_number() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn should_iterate_array() -> Result<()> {
+    let json_value = Value::Array(vec![Value::Integer(1), Value::Integer(2)]);
+    let mut iterator = json_value.array_iter();
+
+    assert_eq!(iterator.next(), Some(&Value::Integer(1)));
+    assert_eq!(iterator.next(), Some(&Value::Integer(2)));
+    assert_eq!(iterator.next(), None);
+
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "value must be array to iterate with ArrayValueIter")]
+fn should_panic_if_try_to_iterate_array_with_a_non_array_value() {
+    let json_value = Value::Null;
+    let mut iterator = json_value.array_iter();
+    iterator.next();
+}
+
+#[test]
+fn should_iterate_object() -> Result<()> {
+    let json_value = Value::Object(HashMap::from([
+        (String::from("name"), Value::String(String::from("jose"))),
+    ]));
+    let mut iterator = json_value.object_iter();
+
+    // HashMap do not guarantees order, so we just have an entry in the map to avoid overcomplicating this test
+    assert_eq!(iterator.next(), Some((&String::from("name"), &Value::String(String::from("jose")))));
+    assert_eq!(iterator.next(), None);
+
+    Ok(())
+}
+
+#[test]
+#[should_panic(expected = "value must be object to iterate with ObjectValueIter")]
+fn should_panic_if_try_to_iterate_object_with_a_non_array_value() {
+    let json_value = Value::Null;
+    let mut iterator = json_value.object_iter();
+    iterator.next();
+}

@@ -68,6 +68,9 @@ pub struct BufferedJsonLexer {
     buf_reader: BufReader<File>,
     state: LexerStates,
 
+
+    // TODO: Make accumulator attached data to the LookingText and LookingIntegerOrDouble states.
+
     /// Since we are reading from a buffer, we cannot keep a reference
     /// to original data, as is it will be later overwritten.
     current_token_accumulator: Vec<u8>,

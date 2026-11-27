@@ -13,7 +13,6 @@ use ascii_to_f64::ascii_to_f64;
 use ascii_to_i64::ascii_to_i64;
 use object_parser_state::ObjectParserState;
 use std::ops::Index;
-
 use crate::{
     json::{lexer::Token, parser::array_parser_state::ParsingArrayTokenDecision},
 };
@@ -76,6 +75,59 @@ impl Index<&str> for Value {
         }
     }
 }
+
+impl Value {
+    fn array_iter(&self) -> ArrayValueIter<'_> {
+        if let Self::Array(array_data) = self {
+            ArrayValueIter {
+                inner: array_data.iter(),
+            }
+        } else {
+            panic!("value must be array to iterate with ArrayValueIter")
+        }
+    }
+
+    fn object_iter(&self) -> ObjectValueIter<'_> {
+        if let Self::Object(object_data) = self {
+            ObjectValueIter {
+                inner: object_data.iter(),
+            }
+        } else {
+            panic!("value must be object to iterate with ObjectValueIter")
+        }
+    }
+}
+
+// Custom immutable iterators.
+// As a good practice we should not implement iterator directly into the Value type, because
+// that would consume the type, and will not allow multiple iterators of the same underlying data.
+// for that we need a util wrapper that holds iterator state.
+// https://users.rust-lang.org/t/creating-a-mutable-iterator-good-practices/107511/2s
+// https://doc.rust-lang.org/std/iter/
+struct ArrayValueIter<'a> {
+    inner: std::slice::Iter<'a, Value>
+}
+
+impl<'a> Iterator for ArrayValueIter<'a> {
+    type Item = &'a Value;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.inner.next()
+    }
+}
+
+struct ObjectValueIter<'a> {
+    inner: std::collections::hash_map::Iter<'a, String, Value>
+}
+
+impl<'a> Iterator for ObjectValueIter<'a> {
+    type Item = (&'a String, &'a Value);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.inner.next()
+    }
+}
+
 
 // TODO: Implement indexing to Value enum.
 // TODO: Allow deserializing As a strongly typed Rust data structure
