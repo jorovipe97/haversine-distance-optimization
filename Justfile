@@ -4,6 +4,9 @@ generate_data:
 haversine_calculate:
     cargo run --bin haversine_calculate -- --coordinates data_1000000_haversine.json --answers data_1000000_answers
 
+haversine_calculate_release:
+    cargo run --release --bin haversine_calculate -- --coordinates data_1000000_haversine.json --answers data_1000000_answers
+
 parse_json:
     cargo run --bin parse_json -- --file data_1000000_haversine.json
 

@@ -4,7 +4,10 @@ use haversine_distance::data::HaversinePair;
 use haversine_distance::json;
 use haversine_distance::reference_haversine::{reference_haversine, EARTH_RADIUS};
 use std::fs;
-use haversine_distance::hash::fnv1a_hash;
+use haversine_distance::stopwatch::Stopwatch;
+
+// Im on mac arm64
+// ARMv8.2-A or ARMv8.5-A
 
 /// Generates haversine data points.
 #[derive(Parser, Debug)]
@@ -18,10 +21,17 @@ struct Args {
 }
 
 fn main() -> Result<()> {
+    let mut stopwatch = Stopwatch::new(12);
+    println!("stopwatch: {:?}", stopwatch);
+
     let args = Args::parse();
+    stopwatch.add_stop(String::from("After cli args parsers using clap library"));
 
     let coordinates = json::parse_from_file(args.coordinates.as_str())?;
+    stopwatch.add_stop(String::from("Load and parse json file"));
+
     let answers = read_answers_file(args.answers.as_str())?;
+    stopwatch.add_stop(String::from("Load answers files"));
 
     let mut verification_statistic = 0.0;
     let mut i = 0;
@@ -36,10 +46,13 @@ fn main() -> Result<()> {
         verification_statistic += haversine;
         i += 1;
     }
+    stopwatch.add_stop(String::from("Calculate haversine distances"));
 
     verification_statistic = verification_statistic / (answers.distances.len() as f64).sqrt();
     println!("computed vs expected:");
     println!("verification statistic: {} vs {}", verification_statistic, answers.verification_statistic);
+
+    stopwatch.report();
 
     Ok(())
 }
