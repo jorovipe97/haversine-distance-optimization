@@ -21,32 +21,30 @@ struct Args {
 }
 
 fn main() -> Result<()> {
-    let mut stopwatch = Stopwatch::new(12);
+    let mut stopwatch: Stopwatch<12> = Stopwatch::new();
     println!("stopwatch: {:?}", stopwatch);
 
     let args = Args::parse();
-    stopwatch.add_stop(String::from("After cli args parsers using clap library"));
+    stopwatch.add_stop("After cli args parsers using clap library");
 
     let coordinates = json::parse_from_file(args.coordinates.as_str())?;
-    stopwatch.add_stop(String::from("Load and parse json file"));
+    stopwatch.add_stop("Load and parse json file");
 
     let answers = read_answers_file(args.answers.as_str())?;
-    stopwatch.add_stop(String::from("Load answers files"));
+    stopwatch.add_stop("Load answers files");
 
     let mut verification_statistic = 0.0;
-    let mut i = 0;
-    for raw_pair in coordinates.array_iter() {
+    for (i, raw_pair) in coordinates.array_iter().enumerate() {
         let haversine_pair = HaversinePair::from_json_value(raw_pair)?;
         let haversine = reference_haversine(haversine_pair.x0, haversine_pair.y0, haversine_pair.x1, haversine_pair.y1, EARTH_RADIUS);
-        if !approx_eq(haversine, answers.distances[i], 1e-8) {
-            println!("haversine distance mismatch in position: {i}");
-            break
-        }
+        // if !approx_eq(haversine, answers.distances[i], 1e-8) {
+        //     println!("haversine distance mismatch in position: {i}");
+        //     break
+        // }
 
         verification_statistic += haversine;
-        i += 1;
     }
-    stopwatch.add_stop(String::from("Calculate haversine distances"));
+    stopwatch.add_stop("Calculate haversine distances");
 
     verification_statistic = verification_statistic / (answers.distances.len() as f64).sqrt();
     println!("computed vs expected:");

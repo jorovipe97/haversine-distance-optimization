@@ -12,96 +12,139 @@ use std::arch::asm;
 // Counter frequency
 // https://support.arm.com/documentation/ddi0601/2026-09/External-Registers/CNTFRQ--Counter-timer-Frequency?lang=en
 
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone)]
 pub struct Stop {
-    description: String,
+    description: &'static str,
     counter_value: u64
 }
 
-#[derive(Debug)]
-pub struct Stopwatch {
-    frequency: f64, // Clocks per second
-    stops: Vec<Stop>,
+impl Stop {
+    pub fn new(description: &'static str, counter_value: u64) -> Stop {
+        Stop {
+            description,
+            counter_value
+        }
+    }
 }
 
-impl Stopwatch {
-    pub fn new(stops_capacity: usize) -> Stopwatch {
-        let mut initial_value: u64 = 0;
-        let mut frequency: u64 = 0;
+#[derive(Debug)]
+pub struct Stopwatch<const N: usize> {
+    period_ns: u64,
+    initial_counter_value: u64,
+    stops_count: usize,
+    stops: [Stop; N],
+}
 
-        unsafe {
-            asm!(
-                "MRS {v}, CNTVCT_EL0",
-                "MRS {f}, CNTFRQ_EL0",
-                v = out(reg) initial_value,
-                f = out(reg) frequency,
-            )
-        }
-
-        // Add 1 for the initial stop.
-        let mut stops = Vec::with_capacity(stops_capacity + 1);
-        stops.push(Stop {
-            description: String::new(),
-            counter_value: initial_value
-        });
-
+impl<const N: usize> Stopwatch<N> {
+    pub fn new() -> Stopwatch<N> {
+        let initial_counter_value = read_clock_value();
+        let frequency = read_clock_frequency();
 
         Stopwatch {
-            frequency: frequency as f64,
-            stops,
+            // 1 second have 1_000_000_000 nanoseconds
+            // we divide that by the amount of ticks in a second, so we get the time a single tick
+            // takes in ns.
+            period_ns: 1_000_000_000 / frequency,
+            initial_counter_value,
+            stops_count: 0,
+            stops: [Stop::new("", 0); N],
         }
     }
 
-    pub fn add_stop(&mut self, description: String) {
-        let mut counter_value: u64 = 0;
-
-        unsafe {
-            asm!(
-                "MRS {v}, CNTVCT_EL0",
-                v = out(reg) counter_value,
-            )
+    pub fn add_stop(&mut self, description: &'static str) {
+        if self.stops_count >= N {
+            panic!("stop count exceeded");
         }
 
-        self.stops.push(Stop {
-            description,
-            counter_value
-        })
+        let counter_value = read_clock_value();
+        self.stops[self.stops_count] = Stop::new(description, counter_value);
+        self.stops_count = self.stops_count + 1;
     }
 
     pub fn report(&self) {
-        if self.stops.len() <= 1 {
+        if self.stops_count == 0 {
             println!("Call add_stop() to register time");
             return;
         }
 
-        let first_stop = &self.stops[0];
-        let last_stop = &self.stops[self.stops.len() - 1];
-        let total_execution_delta = last_stop.counter_value - first_stop.counter_value;
-        let total_execution_time = total_execution_delta as f64 / self.frequency;
+        let last_stop = &self.stops[self.stops_count - 1];
+        let total_execution_delta = last_stop.counter_value - self.initial_counter_value;
+        let total_execution_time_nanoseconds = total_execution_delta * self.period_ns;
 
         println!("\n\n########################");
         println!("### Stopwatch report ###");
         println!("########################\n");
-        for (i, stop) in self.stops.iter().enumerate() {
-            if i == 0 {
-                // First stop is automatically added when the stopwatch is instantiated
-                continue;
-            }
-            let previous_value = self.stops[i - 1].counter_value;
+        for i in 0..self.stops_count {
+            let previous_value = if i == 0 {
+                self.initial_counter_value
+            } else {
+                self.stops[i - 1].counter_value
+            };
+            let stop = &self.stops[i];
             let current_value = stop.counter_value;
             let delta = current_value - previous_value;
-            let time_seconds: f64 = (delta as f64) / self.frequency;
-            let time_milliseconds: f64 = time_seconds * 1000.0;
-            let percentage_time = (time_seconds / total_execution_time) * 100.0;
+            let time_nanoseconds = delta * self.period_ns;
+            let time_milliseconds = time_nanoseconds as f64 / 1_000_000.0;
+            let time_seconds = time_nanoseconds as f64 / 1_000_000_000.0;
+            let percentage_time = (time_nanoseconds as f64 / total_execution_time_nanoseconds as f64) * 100.0;
 
-            println!("#### Current stop {}:", stop.description);
+            println!("#### Stop({}):", stop.description);
             println!("Time (seconds): {}", time_seconds);
             println!("Time (milliseconds): {}", time_milliseconds);
-            println!("% Time (Seconds): {}%", percentage_time);
+            println!("Time (nanoseconds): {}", time_nanoseconds);
+            println!("% Time: {:.2}%", percentage_time);
             println!();
         }
 
         println!("------------------------------------");
-        println!("Total execution time: {}", total_execution_time);
+        println!("Total execution time: {}", total_execution_time_nanoseconds);
     }
+}
+
+#[inline(always)]
+fn read_clock_value() -> u64 {
+    let mut clock_value: u64;
+
+    unsafe {
+        // by default rust compiler makes very pessimistic assumptions when inlining assembly
+        // with options we promise the compiler some behaviors won't happen so it can optimize:
+
+        // nomem: The assembly does not read from or write to memory (registers and immediates only).
+        // optimization: Compiler can keep variables cached in registers across the asm! block instead of flushing to RAM.
+
+        // nostack: The assembly does not push, pop, or modify the stack (including the red zone on x86-64/AArch64).
+        // optimization: Compiler doesn't need to align the stack pointer or protect the red zone before entering the block.
+
+        // preserves_flags: The assembly does not modify CPU condition flags (like EFLAGS on x86 or NZCV on ARM).
+        // optimization: Compiler doesn't have to save/restore flags or re-run comparisons after the asm! block.
+
+        // An ISB (instruction barrier) flushes the pipeline and ensures that the effects of any
+        // completed context-changing operation before the ISB are visible to any instruction after
+        // the ISB. Instructions from the cache or memory are refetched.
+        // https://support.arm.com/documentation/100941/0101/Barriers
+        asm!(
+            "ISB",
+            "MRS {v}, CNTVCT_EL0",
+            "ISB",
+            v = out(reg) clock_value,
+            options(nomem, nostack, preserves_flags),
+        )
+    }
+
+    clock_value
+}
+
+#[inline(always)]
+fn read_clock_frequency() -> u64 {
+    let mut clock_frequency: u64 = 0;
+
+    unsafe {
+        asm!(
+            "MRS {f}, CNTFRQ_EL0",
+            f = out(reg) clock_frequency,
+            options(nomem, nostack, preserves_flags),
+        )
+    }
+
+    clock_frequency
 }
