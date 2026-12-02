@@ -1,10 +1,10 @@
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use clap::Parser;
 use haversine_distance::data::HaversinePair;
 use haversine_distance::json;
-use haversine_distance::reference_haversine::{reference_haversine, EARTH_RADIUS};
+use haversine_distance::profiler::Stopwatch;
+use haversine_distance::reference_haversine::{EARTH_RADIUS, reference_haversine};
 use std::fs;
-use haversine_distance::stopwatch::Stopwatch;
 
 // Im on mac arm64
 // ARMv8.2-A or ARMv8.5-A
